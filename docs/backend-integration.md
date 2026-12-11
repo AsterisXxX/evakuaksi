@@ -193,9 +193,9 @@ zero additional protected upstream quota.
 ## 11. Remaining integration gates
 
 - Team frontend branch publication.
-- Frontend development proxy.
+- Frontend development proxy: foundation configured.
 - Integrated production frontend build.
-- Static hosting configuration.
+- Static hosting configuration: foundation live.
 - End-to-end browser acceptance.
 - Offline PWA acceptance.
 - Final privacy disclosure.
@@ -218,3 +218,7 @@ Frontend integration is not yet complete.
 
 The backend is a preparedness information
 service, not an emergency warning authority.
+
+## Current integration readiness
+
+See [Integration Readiness](integration-readiness.md) for current verification evidence, production status and outstanding release gates.

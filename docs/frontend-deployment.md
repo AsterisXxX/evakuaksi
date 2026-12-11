@@ -244,7 +244,7 @@ installed on users' devices.
 
 ## 12. Remaining release gates
 
-- Cross-release hashed asset retention.
+- Cross-release hashed asset retention: implemented and accepted.
 - Clean-profile automatic worker registration.
 - Physical-device installation and offline QA.
 - Browser persistence and deletion acceptance.
@@ -258,3 +258,7 @@ Offline shell acceptance is not functional emergency-card QA.
 
 API health does not establish live upstream MAGMA availability.
 Do not perform unnecessary protected requests during deployment.
+
+## Current integration readiness
+
+See [Integration Readiness](integration-readiness.md) for current verification evidence, production status and outstanding release gates.

@@ -4,7 +4,7 @@
 Status: Foundation ready for parallel feature development.
 Backend baseline: 4af84e6
 Foundation branch: feat/frontend-foundation
-Production deployment of frontend: Not performed.
+Production deployment of frontend: Foundation preview live.
 
 ## 1. Technology Stack
 
@@ -353,8 +353,12 @@ Browser acceptance evidence:
 - Fixture/live response identity verification
 - Integrated feature acceptance for P02-P04
 - Fresh-clone verification on another developer environment
-- Frontend production deployment
+- Final integrated frontend deployment
 - Final end-to-end application acceptance
 
 The frontend foundation is not the completed application.
 A healthy backend does not prove upstream data availability.
+
+## Current integration readiness
+
+See [Integration Readiness](integration-readiness.md) for current verification evidence, production status and outstanding release gates.

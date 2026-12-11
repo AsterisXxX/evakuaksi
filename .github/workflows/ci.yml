@@ -45,3 +45,18 @@ jobs:
 
       - name: Verify workspace
         run: bash scripts/qa/verify-workspace.sh
+
+      - name: Prepare isolated Nginx regression environment
+        run: |
+          if [ ! -x /usr/sbin/nginx ] || [ ! -f /etc/nginx/mime.types ]; then
+            sudo apt-get update
+            sudo apt-get install -y nginx
+          fi
+          /usr/sbin/nginx -v
+          python3 --version
+
+      - name: Verify immutable asset publisher
+        run: python3 scripts/release/test_publish_assets.py
+
+      - name: Verify isolated Nginx release behavior
+        run: python3 scripts/release/test_nginx_assets.py
