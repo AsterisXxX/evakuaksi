@@ -644,22 +644,40 @@ test('managed client drains pending operations before closure', async () => {
   );
 });
 
-test('production remains blocked even with injected client', () => {
-
+test('production accepts explicitly injected live client', async () => {
   const ctx = setup();
 
   const config = loadConfig({
-
     NODE_ENV: 'production',
     MAGMA_MODE: 'live'
   });
 
-  assert.throws(() =>
+  const app = createApp(config, {
+    liveClient: ctx.managed
+  });
 
-    createApp(config, {
-      liveClient: ctx.managed
-    })
+  const health = await request(app)
+    .get('/api/health');
+
+  assert.equal(health.status, 200);
+
+  const list = await request(app)
+    .get('/api/volcanoes');
+
+  assert.equal(list.status, 200);
+  assert.equal(list.body.status, 'fresh');
+
+  assert.equal(
+    list.headers['x-evakuaksi-mode'],
+    'live'
   );
+
+  assert.equal(
+    list.headers['cache-control'],
+    'no-store'
+  );
+
+  assert.equal(ctx.calls.volcanoes, 1);
 });
 
 test('fixture cannot accidentally accept live dependency', () => {

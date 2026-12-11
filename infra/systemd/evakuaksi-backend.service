@@ -1,0 +1,65 @@
+[Unit]
+Description=EvakuAksi MAGMA Production Backend
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+
+User=evakuaksi
+Group=evakuaksi
+
+WorkingDirectory=/home/evakuaksi/projects/evakuaksi
+
+Environment=HOME=/home/evakuaksi
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3200
+Environment=MAGMA_MODE=live
+
+UnsetEnvironment=NODE_OPTIONS NODE_PATH
+
+UMask=0077
+
+ExecStartPre=/usr/bin/test -f /home/evakuaksi/runtime/evakuaksi/data/magma.sqlite
+ExecStartPre=/usr/bin/test -f /home/evakuaksi/runtime/evakuaksi/secrets/magma-token.json
+
+ExecStart=/usr/bin/flock --exclusive --nonblock --no-fork /home/evakuaksi/runtime/evakuaksi/data/live-runtime.lock /home/evakuaksi/.nvm/versions/node/v22.24.0/bin/node /home/evakuaksi/projects/evakuaksi/backend/dist/server.js
+
+Restart=on-failure
+RestartSec=5s
+
+TimeoutStartSec=15s
+TimeoutStopSec=35s
+KillSignal=SIGTERM
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+
+ReadWritePaths=/home/evakuaksi/runtime/evakuaksi/data
+
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+TasksMax=128
+MemoryMax=512M
+LimitNOFILE=4096
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=evakuaksi-backend
+
+[Install]
+WantedBy=multi-user.target

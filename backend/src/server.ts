@@ -110,10 +110,12 @@ try {
 
   const config = loadConfig();
 
-  if (config.NODE_ENV === 'production') {
-
+  if (
+    config.NODE_ENV === 'production' &&
+    config.MAGMA_MODE !== 'live'
+  ) {
     throw new Error(
-      'Production release is not enabled'
+      'Production requires live mode'
     );
   }
 

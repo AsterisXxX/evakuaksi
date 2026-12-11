@@ -212,7 +212,10 @@ try {
 
         HOME: home,
 
-        NODE_ENV: 'development',
+        NODE_ENV:
+          process.env.EVAKUAKSI_ACCEPTANCE_ENV === 'production'
+            ? 'production'
+            : 'development',
 
         HOST: '127.0.0.1',
 

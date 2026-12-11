@@ -43,7 +43,8 @@ export function createApp(
   // Production remains gated until
   // release readiness verification.
   if (
-    config.NODE_ENV === 'production' ||
+    (config.NODE_ENV === 'production' &&
+      config.MAGMA_MODE !== 'live') ||
 
     (
       config.MAGMA_MODE === 'live' &&
@@ -52,7 +53,7 @@ export function createApp(
   ) {
 
     throw new Error(
-      'Live runtime is not implemented'
+      'Invalid live runtime configuration'
     );
   }
 
