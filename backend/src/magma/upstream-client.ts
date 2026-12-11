@@ -2,6 +2,11 @@ import type {
   TokenProvider
 } from './token-store.js';
 
+import type {
+  QuotaGate,
+  QuotaScope
+} from '../storage/quota-gate.js';
+
 const BASE =
   'https://vsi.esdm.go.id/data';
 
@@ -124,7 +129,8 @@ export class MagmaUpstreamClient {
   constructor(
     private readonly tokens: TokenProvider,
     private readonly fetcher: typeof fetch = fetch,
-    private readonly timeoutMs = 10000
+    private readonly timeoutMs = 10000,
+    private readonly quota?: QuotaGate
   ) {}
 
   private async get(
@@ -157,7 +163,22 @@ export class MagmaUpstreamClient {
     const signal =
       AbortSignal.timeout(this.timeoutMs);
 
+    const scope: QuotaScope =
+      protectedRequest ? 'protected' : 'public';
+
     try {
+      if (this.quota) {
+        const reservation = this.quota.reserve(scope);
+
+        if (!reservation.allowed) {
+          throw new UpstreamError(
+            'UPSTREAM_RATE_LIMITED',
+            null,
+            reservation.retryAfterSeconds
+          );
+        }
+      }
+
       const response = await this.fetcher(
         url,
         {
@@ -187,12 +208,19 @@ export class MagmaUpstreamClient {
         }
 
         if (response.status === 429) {
+          const retryAfter = parseRetryAfter(
+            response.headers.get('retry-after')
+          );
+
+          this.quota?.block(
+            scope,
+            retryAfter ?? 60
+          );
+
           throw new UpstreamError(
             'UPSTREAM_RATE_LIMITED',
             429,
-            parseRetryAfter(
-              response.headers.get('retry-after')
-            )
+            retryAfter ?? 60
           );
         }
 

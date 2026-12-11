@@ -29,6 +29,10 @@ import {
   unavailable
 } from '../middleware/errors.js';
 
+import type {
+  PersistentResponseCache
+} from '../storage/response-cache.js';
+
 type UpstreamTransport = Pick<
   MagmaUpstreamClient,
   'location' | 'volcanoes' | 'activity'
@@ -108,11 +112,25 @@ export class LiveMagmaClient
 
   constructor(
     private readonly upstream: UpstreamTransport,
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
+    private readonly persistentCache?: PersistentResponseCache
   ) {}
 
   async volcanoes():
     Promise<Envelope<VolcanoSummary[]>> {
+
+    if (this.persistentCache) {
+      const cached = this.persistentCache.getVolcanoes();
+
+      if (cached?.status === 'fresh') {
+        this.referenceCache = {
+          data: structuredClone(cached.data),
+          expiresAt: Date.parse(cached.expiresAt)
+        };
+
+        return cached;
+      }
+    }
 
     if (this.referenceInFlight) {
       return this.referenceInFlight;
@@ -159,6 +177,10 @@ export class LiveMagmaClient
           data,
           expiresAt: Date.parse(result.expiresAt)
         };
+      }
+
+      if (result.status === 'fresh') {
+        this.persistentCache?.putVolcanoes(result);
       }
 
       return result;
