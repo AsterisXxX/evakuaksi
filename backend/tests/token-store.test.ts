@@ -98,7 +98,7 @@ test('expired token is rejected', () => {
   try {
     const store = new PersistentTokenStore(
       ctx.filename,
-      () => Date.parse('2026-12-13T00:00:00Z')
+      () => Date.parse('2026-12-14T00:00:00Z')
     );
 
     assert.throws(
@@ -230,6 +230,68 @@ test('invalid calendar date is rejected', () => {
     assert.throws(
       () => store.getToken(),
       /INVALID_TOKEN_EXPIRY/
+    );
+  } finally {
+    ctx.cleanup();
+  }
+});
+
+
+test('token remains valid at beginning of expiry date', () => {
+  const ctx = setup();
+
+  try {
+    const store = new PersistentTokenStore(
+      ctx.filename,
+      () => Date.parse('2026-12-13T00:00:00Z')
+    );
+
+    assert.equal(
+      store.getToken(),
+      payload.token
+    );
+  } finally {
+    ctx.cleanup();
+  }
+});
+
+test('token remains valid until final millisecond of expiry date', () => {
+  const ctx = setup();
+
+  try {
+    const store = new PersistentTokenStore(
+      ctx.filename,
+      () => Date.parse('2026-12-13T23:59:59.999Z')
+    );
+
+    assert.equal(
+      store.getToken(),
+      payload.token
+    );
+  } finally {
+    ctx.cleanup();
+  }
+});
+
+test('upstream rejection takes precedence over valid expiry date', () => {
+  const ctx = setup();
+
+  try {
+    const store = new PersistentTokenStore(
+      ctx.filename,
+      () => Date.parse('2026-12-13T16:00:00Z')
+    );
+
+    assert.equal(
+      store.getToken(),
+      payload.token
+    );
+
+    store.invalidate();
+
+    assert.throws(
+      () => store.getToken(),
+      /MAGMA_TOKEN_REJECTED/
     );
   } finally {
     ctx.cleanup();

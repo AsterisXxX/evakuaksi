@@ -92,9 +92,12 @@ export class PersistentTokenStore
         throw new Error('INVALID_TOKEN_EXPIRY');
       }
 
-      // Conservative boundary until expiry
-      // semantics are confirmed by PVMBG.
-      if (this.now() >= expiry) {
+      // MAGMA expiry is the end of the indicated
+      // UTC calendar day, not its beginning.
+      // Upstream 401/403 rejection still takes precedence.
+      const expiresExclusive = expiry + 86400000;
+
+      if (this.now() >= expiresExclusive) {
         throw new Error('MAGMA_TOKEN_EXPIRED');
       }
 
