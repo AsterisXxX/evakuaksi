@@ -1,0 +1,47 @@
+name: EvakuAksi Integration CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+      - 'fix/**'
+      - 'integration/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evakuaksi-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Workspace verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    env:
+      CI: 'true'
+      MAGMA_MODE: fixture
+      FIXTURE_REVISION: v1
+
+    steps:
+      - name: Checkout reviewed source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22.24.0'
+          package-manager-cache: false
+
+      - name: Setup npm
+        run: npm install --global npm@10.9.9
+
+      - name: Verify workspace
+        run: bash scripts/qa/verify-workspace.sh
