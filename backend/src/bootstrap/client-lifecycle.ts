@@ -11,6 +11,8 @@ import {
   unavailable
 } from '../middleware/errors.js';
 
+export const DEFAULT_MAX_PENDING_OPERATIONS = 32;
+
 export class ManagedMagmaClient
   implements MagmaClient {
 
@@ -20,8 +22,20 @@ export class ManagedMagmaClient
     new Set<Promise<unknown>>();
 
   constructor(
-    private readonly delegate: MagmaClient
-  ) {}
+    private readonly delegate: MagmaClient,
+    private readonly maxPending: number =
+      DEFAULT_MAX_PENDING_OPERATIONS
+  ) {
+    if (
+      !Number.isSafeInteger(maxPending) ||
+      maxPending < 1 ||
+      maxPending > 128
+    ) {
+      throw new Error(
+        'INVALID_OPERATION_CAPACITY'
+      );
+    }
+  }
 
   private async execute<T>(
     operation: () => Promise<Envelope<T>>
@@ -33,6 +47,20 @@ export class ManagedMagmaClient
         'UPSTREAM_UNAVAILABLE',
         'Service is shutting down'
       );
+    }
+
+    if (this.pending.size >= this.maxPending) {
+      return {
+        status: 'unavailable',
+        data: null,
+        source: null,
+        expiresAt: null,
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'API temporarily busy',
+          retryAfterSeconds: 1
+        }
+      };
     }
 
     const work = Promise.resolve()

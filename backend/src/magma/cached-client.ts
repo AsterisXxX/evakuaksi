@@ -104,7 +104,28 @@ export class CachedMagmaClient
     if (result.status === 'fresh') {
       write(result);
 
-      return read() ?? result;
+      // Never bypass cache validation with
+      // an unverified upstream envelope.
+      const verified = read();
+
+      if (verified?.status === 'fresh') {
+        return verified;
+      }
+
+      return unavailable(
+        'INTERNAL_ERROR',
+        'Unable to verify fresh information'
+      );
+    }
+
+    // The live adapter must not supply stale
+    // envelopes directly. Stale information
+    // is accepted only through cache policy.
+    if (result.status === 'stale') {
+      return unavailable(
+        'INTERNAL_ERROR',
+        'Unexpected live information state'
+      );
     }
 
     if (

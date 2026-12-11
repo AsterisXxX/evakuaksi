@@ -44,6 +44,16 @@ function mapFailure(
 
   if (
     error instanceof UpstreamError &&
+    error.code === 'INTERNAL_SECURITY_FAILURE'
+  ) {
+    return unavailable(
+      'INTERNAL_ERROR',
+      'Unable to safely retrieve official information'
+    );
+  }
+
+  if (
+    error instanceof UpstreamError &&
     error.code === 'UPSTREAM_RATE_LIMITED'
   ) {
     return {

@@ -7,6 +7,10 @@ import type {
   QuotaScope
 } from '../storage/quota-gate.js';
 
+import type {
+  SecurityFailureReason
+} from '../bootstrap/security-quarantine.js';
+
 const BASE =
   'https://vsi.esdm.go.id/data';
 
@@ -19,7 +23,8 @@ export type UpstreamErrorCode =
   | 'UPSTREAM_RATE_LIMITED'
   | 'UPSTREAM_UNAVAILABLE'
   | 'UPSTREAM_TIMEOUT'
-  | 'INVALID_RESPONSE';
+  | 'INVALID_RESPONSE'
+  | 'INTERNAL_SECURITY_FAILURE';
 
 export class UpstreamError extends Error {
   constructor(
@@ -126,18 +131,51 @@ export interface UpstreamResult {
 
 export class MagmaUpstreamClient {
 
+  private quarantined = false;
+
   constructor(
     private readonly tokens: TokenProvider,
     private readonly fetcher: typeof fetch = fetch,
     private readonly timeoutMs = 10000,
-    private readonly quota?: QuotaGate
+    private readonly quota?: QuotaGate,
+
+    private readonly onSecurityFailure?:
+      (reason: SecurityFailureReason) => void
   ) {}
+
+  private securityFailure(
+    reason: SecurityFailureReason
+  ): never {
+
+    this.quarantined = true;
+
+    try {
+      this.onSecurityFailure?.(reason);
+
+    } catch {
+      // Never include filesystem paths,
+      // upstream URLs or credentials.
+      console.error(
+        'Security quarantine persistence failed'
+      );
+    }
+
+    throw new UpstreamError(
+      'INTERNAL_SECURITY_FAILURE'
+    );
+  }
 
   private async get(
     path: string,
     protectedRequest: boolean,
     query?: URLSearchParams
   ): Promise<UpstreamResult> {
+
+    if (this.quarantined) {
+      throw new UpstreamError(
+        'INTERNAL_SECURITY_FAILURE'
+      );
+    }
 
     const url = new URL(BASE + path);
 
@@ -168,7 +206,16 @@ export class MagmaUpstreamClient {
 
     try {
       if (this.quota) {
-        const reservation = this.quota.reserve(scope);
+        const reservation = (() => {
+          try {
+            return this.quota!.reserve(scope);
+
+          } catch {
+            return this.securityFailure(
+              'QUOTA_RESERVATION_FAILED'
+            );
+          }
+        })();
 
         if (!reservation.allowed) {
           throw new UpstreamError(
@@ -198,7 +245,14 @@ export class MagmaUpstreamClient {
           response.status === 403
         ) {
           if (protectedRequest) {
-            this.tokens.invalidate();
+            try {
+              this.tokens.invalidate();
+
+            } catch {
+              this.securityFailure(
+                'TOKEN_REJECTION_PERSISTENCE_FAILED'
+              );
+            }
           }
 
           throw new UpstreamError(
@@ -212,10 +266,17 @@ export class MagmaUpstreamClient {
             response.headers.get('retry-after')
           );
 
-          this.quota?.block(
-            scope,
-            retryAfter ?? 60
-          );
+          try {
+            this.quota?.block(
+              scope,
+              retryAfter ?? 60
+            );
+
+          } catch {
+            this.securityFailure(
+              'COOLDOWN_PERSISTENCE_FAILED'
+            );
+          }
 
           throw new UpstreamError(
             'UPSTREAM_RATE_LIMITED',

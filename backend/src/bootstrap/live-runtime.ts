@@ -47,6 +47,10 @@ import {
   CachedMagmaClient
 } from '../magma/cached-client.js';
 
+import {
+  SecurityQuarantine
+} from './security-quarantine.js';
+
 export interface LiveRuntime {
 
   readonly client: MagmaClient;
@@ -116,6 +120,13 @@ export function createLiveRuntime(
 
   requirePrivateDirectory(dataDirectory);
   requirePrivateDirectory(secretsDirectory);
+
+  const quarantine = new SecurityQuarantine(
+    join(
+      dataDirectory,
+      'security-quarantine.lock'
+    )
+  );
 
   const tokenFilename = join(
     secretsDirectory,
@@ -188,7 +199,11 @@ export function createLiveRuntime(
       tokens,
       fetcher,
       10000,
-      quota
+      quota,
+
+      reason => {
+        quarantine.trip(reason);
+      }
     );
 
     const live = new LiveMagmaClient(
