@@ -1,0 +1,14 @@
+{
+  "name": "@evakuaksi/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "types": "./index.ts",
+  "exports": {
+    ".": {
+      "types": "./index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --strict index.ts"
+  }
+}
