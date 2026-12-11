@@ -1,0 +1,20 @@
+{
+  "status": "fresh",
+  "data": {
+    "volcanoCode": "DEMO",
+    "noticeNumber": "1",
+    "volcanoName": "GUNUNG CONTOH",
+    "officialStatus": null,
+    "officialRecommendation": "FIXTURE SINTETIS 1 — bukan instruksi resmi",
+    "publishedAt": "2026-12-11T10:01:00Z",
+    "revisionKey": "demo-1"
+  },
+  "source": {
+    "provider": "MAGMA Indonesia, PVMBG",
+    "endpoint": "SYNTHETIC TEST FIXTURE - NOT LIVE",
+    "retrievedAt": "2026-12-11T10:02:00Z",
+    "publishedAt": "2026-12-11T10:01:00Z"
+  },
+  "expiresAt": "2026-12-11T10:07:00Z",
+  "error": null
+}

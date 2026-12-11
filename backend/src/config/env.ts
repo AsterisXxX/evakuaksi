@@ -16,6 +16,11 @@ const envSchema = z.object({
     .max(65535)
     .default(3201),
 
+  FIXTURE_REVISION: z.enum([
+    'v1',
+    'v2'
+  ]).default('v1'),
+
   MAGMA_MODE: z.enum([
     'disabled',
     'fixture',

@@ -1,0 +1,18 @@
+{
+  "status": "fresh",
+  "data": [
+    {
+      "code": "DEMO",
+      "name": "GUNUNG CONTOH",
+      "officialStatus": null
+    }
+  ],
+  "source": {
+    "provider": "MAGMA Indonesia, PVMBG",
+    "endpoint": "SYNTHETIC TEST FIXTURE - NOT LIVE",
+    "retrievedAt": "2026-12-11T10:00:00Z",
+    "publishedAt": null
+  },
+  "expiresAt": "2026-12-11T11:00:00Z",
+  "error": null
+}

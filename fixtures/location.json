@@ -1,0 +1,49 @@
+{
+  "status": "fresh",
+  "data": {
+    "location": {
+      "lat": -7.542,
+      "lng": 110.446
+    },
+    "province": "CONTOH",
+    "city": "CONTOH",
+    "hazards": [
+      {
+        "kind": "volcano",
+        "coverage": "identified",
+        "officialClassification": null,
+        "officialObjectName": "GUNUNG CONTOH",
+        "volcanoCode": "DEMO"
+      },
+      {
+        "kind": "earthquake",
+        "coverage": "unknown",
+        "officialClassification": null,
+        "officialObjectName": null,
+        "volcanoCode": null
+      },
+      {
+        "kind": "tsunami",
+        "coverage": "not_identified",
+        "officialClassification": null,
+        "officialObjectName": null,
+        "volcanoCode": null
+      },
+      {
+        "kind": "ground_movement",
+        "coverage": "unknown",
+        "officialClassification": null,
+        "officialObjectName": null,
+        "volcanoCode": null
+      }
+    ]
+  },
+  "source": {
+    "provider": "MAGMA Indonesia, PVMBG",
+    "endpoint": "SYNTHETIC TEST FIXTURE - NOT LIVE",
+    "retrievedAt": "2026-12-11T10:00:00Z",
+    "publishedAt": null
+  },
+  "expiresAt": "2026-12-11T10:05:00Z",
+  "error": null
+}
