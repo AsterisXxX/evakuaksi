@@ -1,3 +1,4 @@
+import { HazardMap } from "./HazardMap";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -592,7 +593,7 @@ export function DisastersPage() {
           aman dari bencana.
         </Notice>
       </Card>
-
+      <HazardMap location={location} />
       {/* GEO-03: Informasi resmi gunung api */}
 
       <Card className="space-y-4">
