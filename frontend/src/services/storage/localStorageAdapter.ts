@@ -4,6 +4,8 @@ import type {
 } from '@evakuaksi/contracts'
 
 import { isPreparednessPlan } from './validators'
+import { HAZARD_SNAPSHOT_KEY } from './hazardSnapshot'
+import { hazardState } from './hazardState'
 
 export const PLAN_STORAGE_KEY =
   'evakuaksi:preparedness-plan:v1'
@@ -171,6 +173,8 @@ export function createLocalStorageAdapter(
       const storage = resolveStorage()
 
       try {
+        storage.removeItem(HAZARD_SNAPSHOT_KEY)
+        hazardState.resetAll()
         storage.removeItem(PLAN_STORAGE_KEY)
       } catch {
         throw new LocalPersistenceError(

@@ -1,4 +1,5 @@
 import { RuntimeNotice } from './RuntimeNotice'
+import { PwaUpdateNotice } from './PwaUpdateNotice'
 import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { Menu, X, ShieldCheck } from 'lucide-react'
@@ -115,6 +116,7 @@ export function AppShell() {
         className="mx-auto min-h-dvh max-w-screen-2xl px-4 pb-28 pt-6 sm:px-6 lg:ml-64 lg:px-10 lg:pb-10 lg:pt-10"
       >
         <RuntimeNotice />
+        <PwaUpdateNotice />
         <Outlet />
 
         <footer className="mt-12 border-t border-app-border pt-5 text-center text-xs leading-relaxed text-app-muted">

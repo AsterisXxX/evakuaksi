@@ -1,4 +1,9 @@
 import { HazardMap } from "./HazardMap";
+import { useOnlineStatus } from "../../hooks/useOnlineStatus";
+import {
+  hazardState,
+  useHazardState,
+} from "../../services/storage";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -27,9 +32,7 @@ import type {
   Coordinates,
   Envelope,
   HazardKind,
-  HazardContext,
   VolcanoSummary,
-  OfficialDisasterReport,
 } from "../../services/api";
 
 const hazardTypes = [
@@ -80,7 +83,12 @@ function FreshnessInfo<T>({
   envelope: Envelope<T>;
   now: number;
 }) {
-  const status = getEffectiveFreshness(envelope, now);
+  const online = useOnlineStatus();
+
+  const status =
+    !online && envelope.status !== "unavailable"
+      ? "stale"
+      : getEffectiveFreshness(envelope, now);
 
   if (envelope.status === "unavailable") {
     return (
@@ -134,22 +142,33 @@ function FreshnessInfo<T>({
 }
 
 export function DisastersPage() {
+  const online = useOnlineStatus();
+  const shared = useHazardState();
+
+  const context = shared.context;
+  const report = shared.report;
+
+  const location =
+    context && context.status !== "unavailable"
+      ? context.data.location
+      : null;
+
+  const [storageMessage, setStorageMessage] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
 
-  const [location, setLocation] = useState<Coordinates | null>(null);
-
-  const [context, setContext] = useState<Envelope<HazardContext> | null>(null);
 
   const [volcanoes, setVolcanoes] = useState<Envelope<VolcanoSummary[]> | null>(
     null,
   );
 
-  const [report, setReport] = useState<Envelope<OfficialDisasterReport> | null>(
-    null,
-  );
 
-  const [selectedVolcano, setSelectedVolcano] = useState("");
+
+  const [selectedVolcano, setSelectedVolcano] = useState(
+    () => report && report.status !== "unavailable"
+      ? report.data.volcanoCode
+      : "",
+  );
 
   const [gpsLoading, setGpsLoading] = useState(false);
   const [hazardLoading, setHazardLoading] = useState(false);
@@ -165,6 +184,29 @@ export function DisastersPage() {
   const locationRequest = useRef(0);
   const volcanoRequest = useRef(0);
   const reportRequest = useRef(0);
+
+  useEffect(() => {
+    return hazardState.subscribeReset(() => {
+      locationRequest.current += 1;
+      volcanoRequest.current += 1;
+      reportRequest.current += 1;
+
+      setLatitude("");
+      setLongitude("");
+      setSelectedVolcano("");
+      setVolcanoes(null);
+
+      setGpsLoading(false);
+      setHazardLoading(false);
+      setVolcanoLoading(false);
+      setReportLoading(false);
+
+      setLocationError("");
+      setVolcanoError("");
+      setReportError("");
+      setStorageMessage("");
+    });
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -185,15 +227,14 @@ export function DisastersPage() {
   function resetReport() {
     reportRequest.current += 1;
     setSelectedVolcano("");
-    setReport(null);
+    hazardState.setReport(null);
     setReportError("");
     setReportLoading(false);
   }
 
   function resetLocation() {
     locationRequest.current += 1;
-    setLocation(null);
-    setContext(null);
+    hazardState.setContext(null);
     setLocationError("");
     setGpsLoading(false);
     setHazardLoading(false);
@@ -201,10 +242,15 @@ export function DisastersPage() {
   }
 
   async function checkHazards(coords: Coordinates) {
+    if (!navigator.onLine) {
+      setLocationError("Pemeriksaan lokasi memerlukan internet.");
+      return;
+    }
+
+    setStorageMessage("");
     const id = ++locationRequest.current;
 
-    setLocation(coords);
-    setContext(null);
+    hazardState.setContext(null);
     setLocationError("");
     setGpsLoading(false);
     setHazardLoading(true);
@@ -215,7 +261,7 @@ export function DisastersPage() {
 
       if (id !== locationRequest.current) return;
 
-      setContext(normalizeFreshness(result));
+      hazardState.setContext(normalizeFreshness(result));
       setNow(Date.now());
     } catch {
       if (id !== locationRequest.current) return;
@@ -231,6 +277,8 @@ export function DisastersPage() {
   }
 
   function detectLocation() {
+    if (!navigator.onLine) return;
+
     resetLocation();
 
     const id = ++locationRequest.current;
@@ -277,6 +325,9 @@ export function DisastersPage() {
 
   function submitManualLocation(event: FormEvent) {
     event.preventDefault();
+
+    if (!navigator.onLine) return;
+
     resetLocation();
 
     const lat = Number(latitude);
@@ -300,6 +351,9 @@ export function DisastersPage() {
   }
 
   async function loadVolcanoes() {
+    if (!navigator.onLine) return;
+
+    setStorageMessage("");
     const id = ++volcanoRequest.current;
 
     setVolcanoLoading(true);
@@ -326,10 +380,13 @@ export function DisastersPage() {
   }
 
   async function loadReport(code: string) {
+    if (!navigator.onLine) return;
+
+    setStorageMessage("");
     const id = ++reportRequest.current;
 
     setSelectedVolcano(code);
-    setReport(null);
+    hazardState.setReport(null);
     setReportError("");
     setReportLoading(false);
 
@@ -342,7 +399,7 @@ export function DisastersPage() {
 
       if (id !== reportRequest.current) return;
 
-      setReport(normalizeFreshness(result));
+      hazardState.setReport(normalizeFreshness(result));
       setNow(Date.now());
     } catch {
       if (id !== reportRequest.current) return;
@@ -420,6 +477,22 @@ export function DisastersPage() {
         </p>
       </section>
 
+      {!online && (
+        <Notice>
+          Anda sedang offline. Pemeriksaan lokasi dan laporan baru
+          memerlukan koneksi internet.
+          Informasi yang tersedia bukan kondisi terkini.
+        </Notice>
+      )}
+
+      {shared.restored && (
+        <Notice>
+          Menampilkan informasi yang terakhir disimpan pada perangkat.
+          Informasi ini tidak dapat dianggap sebagai kondisi terkini.
+          Disimpan: {formatDate(shared.savedAt)}.
+        </Notice>
+      )}
+
       {/* GEO-01: Penentuan lokasi */}
 
       <Card className="space-y-5">
@@ -446,7 +519,7 @@ export function DisastersPage() {
         <button
           type="button"
           onClick={detectLocation}
-          disabled={gpsLoading || hazardLoading}
+          disabled={!online || gpsLoading || hazardLoading}
           className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3 font-semibold text-white disabled:opacity-50"
         >
           <LocateFixed size={20} aria-hidden="true" />
@@ -471,6 +544,7 @@ export function DisastersPage() {
                   max="90"
                   required
                   value={latitude}
+                  disabled={!online}
                   onChange={(event) => {
                     resetLocation();
                     setLatitude(event.target.value);
@@ -490,6 +564,7 @@ export function DisastersPage() {
                   max="180"
                   required
                   value={longitude}
+                  disabled={!online}
                   onChange={(event) => {
                     resetLocation();
                     setLongitude(event.target.value);
@@ -502,7 +577,7 @@ export function DisastersPage() {
 
             <button
               type="submit"
-              disabled={hazardLoading}
+              disabled={!online || hazardLoading}
               className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-app-border px-4 py-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
             >
               <Search size={18} aria-hidden="true" />
@@ -580,6 +655,7 @@ export function DisastersPage() {
         {location && !hazardLoading && (
           <button
             type="button"
+            disabled={!online}
             onClick={() => void checkHazards(location)}
             className="flex items-center gap-2 text-sm font-semibold text-brand-700"
           >
@@ -593,7 +669,28 @@ export function DisastersPage() {
           aman dari bencana.
         </Notice>
       </Card>
-      <HazardMap location={location} />
+      {online ? (
+        <>
+          <HazardMap location={location} />
+          <p className="text-xs leading-relaxed text-app-muted">
+            Legenda ditampilkan sesuai sumber MAGMA.
+            Kategori tanpa keterangan tidak dapat
+            diinterpretasikan sebagai tingkat bahaya tertentu.
+          </p>
+        </>
+      ) : (
+        <Card className="space-y-3">
+          <h2 className="text-lg font-semibold">
+            Peta Bahaya Geologi
+          </h2>
+
+          <Notice>
+            Peta eksternal tidak tersedia saat offline.
+            Gunakan informasi tekstual yang tersimpan.
+            Tidak adanya peta bukan berarti lokasi aman.
+          </Notice>
+        </Card>
+      )}
       {/* GEO-03: Informasi resmi gunung api */}
 
       <Card className="space-y-4">
@@ -614,7 +711,7 @@ export function DisastersPage() {
         {nearbyVolcanoCode && (
           <button
             type="button"
-            disabled={reportLoading}
+            disabled={!online || reportLoading}
             onClick={() => void loadReport(nearbyVolcanoCode)}
             className="w-full rounded-xl border border-app-border px-4 py-3 text-sm font-semibold text-brand-700 disabled:opacity-50"
           >
@@ -624,7 +721,7 @@ export function DisastersPage() {
 
         <button
           type="button"
-          disabled={volcanoLoading}
+          disabled={!online || volcanoLoading}
           onClick={() => void loadVolcanoes()}
           className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
         >
@@ -647,6 +744,7 @@ export function DisastersPage() {
 
             <select
               value={selectedVolcano}
+              disabled={!online}
               onChange={(event) => void loadReport(event.target.value)}
               className="w-full rounded-xl border border-app-border bg-white px-4 py-3 text-sm"
             >
@@ -721,12 +819,161 @@ export function DisastersPage() {
         {selectedVolcano && !reportLoading && (
           <button
             type="button"
+            disabled={!online}
             onClick={() => void loadReport(selectedVolcano)}
             className="flex items-center gap-2 text-sm font-semibold text-brand-700"
           >
             <RefreshCw size={16} aria-hidden="true" />
             Perbarui Laporan
           </button>
+        )}
+      </Card>
+
+      <Card className="space-y-4">
+        <h2 className="text-lg font-semibold">
+          Informasi Offline
+        </h2>
+
+        <p className="text-sm leading-relaxed text-app-muted">
+          Simpan satu profil lokasi dan laporan yang sedang ditampilkan
+          pada perangkat ini. Data lokasi disimpan secara lokal tanpa
+          enkripsi aplikasi dan dapat dibaca kembali tanpa internet.
+          Jangan simpan pada perangkat bersama jika tidak diperlukan.
+          Penyimpanan tidak mengirim data tambahan ke server.
+        </p>
+
+        {shared.savedAt && (
+          <p className="text-xs text-app-muted">
+            Terakhir disimpan: {formatDate(shared.savedAt)}.
+            Informasi tersimpan mungkin berbeda dari hasil lookup terbaru.
+          </p>
+        )}
+
+        <button
+          type="button"
+          disabled={
+            !online ||
+            shared.restored ||
+            !context ||
+            context.status === "unavailable" ||
+            hazardLoading ||
+            reportLoading
+          }
+          onClick={() => {
+            const saved = hazardState.save();
+
+            setStorageMessage(
+              saved
+                ? "Informasi berhasil disimpan pada perangkat."
+                : "Informasi belum berhasil disimpan.",
+            );
+          }}
+          className="w-full rounded-xl bg-brand-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          Simpan Informasi Offline
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            locationRequest.current += 1;
+            volcanoRequest.current += 1;
+            reportRequest.current += 1;
+
+            setGpsLoading(false);
+            setHazardLoading(false);
+            setVolcanoLoading(false);
+            setReportLoading(false);
+
+            const restored = hazardState.restore();
+
+            const savedContext =
+              hazardState.getState().context;
+
+            const savedReport =
+              hazardState.getState().report;
+
+            const coords =
+              savedContext &&
+              savedContext.status !== "unavailable"
+                ? savedContext.data.location
+                : null;
+
+            setLatitude(coords ? String(coords.lat) : "");
+            setLongitude(coords ? String(coords.lng) : "");
+
+            setSelectedVolcano(
+              savedReport &&
+              savedReport.status !== "unavailable"
+                ? savedReport.data.volcanoCode
+                : "",
+            );
+
+            setVolcanoes(null);
+            setLocationError("");
+            setVolcanoError("");
+            setReportError("");
+
+            setStorageMessage(
+              restored
+                ? "Informasi tersimpan berhasil dibuka."
+                : "Informasi tersimpan tidak tersedia.",
+            );
+          }}
+          className="w-full rounded-xl border border-app-border px-4 py-3 text-sm font-semibold"
+        >
+          Buka Informasi Tersimpan
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (!window.confirm(
+              "Hapus informasi lokasi dan laporan tersimpan?"
+            )) return;
+
+            locationRequest.current += 1;
+            volcanoRequest.current += 1;
+            reportRequest.current += 1;
+
+            const cleared = hazardState.clearSaved();
+
+            setGpsLoading(false);
+            setHazardLoading(false);
+            setVolcanoLoading(false);
+            setReportLoading(false);
+
+            if (cleared) {
+              setLatitude("");
+              setLongitude("");
+              setSelectedVolcano("");
+              setVolcanoes(null);
+              setLocationError("");
+              setVolcanoError("");
+              setReportError("");
+            }
+
+            setStorageMessage(
+              cleared
+                ? "Informasi tersimpan berhasil dihapus."
+                : "Informasi belum berhasil dihapus.",
+            );
+          }}
+          className="w-full rounded-xl border border-app-border px-4 py-3 text-sm font-semibold text-red-700"
+        >
+          Hapus Informasi Tersimpan
+        </button>
+
+        {storageMessage && (
+          <p role="status" className="text-sm">
+            {storageMessage}
+          </p>
+        )}
+
+        {shared.storageError && (
+          <p role="alert" className="text-sm text-red-700">
+            {shared.storageError}
+          </p>
         )}
       </Card>
 

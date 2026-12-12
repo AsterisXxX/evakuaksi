@@ -22,6 +22,7 @@ const source = readFileSync(
 const origin = 'https://evakuaksi.test'
 
 type WorkerEvent = {
+  data?: unknown
   request?: {
     url: string
     method: string
@@ -58,6 +59,7 @@ const caches = {
 
 const network = vi.fn(async () => networkResponse)
 const claim = vi.fn(async () => undefined)
+const skipWaiting = vi.fn(async () => undefined)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -75,6 +77,7 @@ beforeEach(() => {
     self: {
       location: { origin },
       clients: { claim },
+      skipWaiting,
 
       addEventListener(
         name: string,
@@ -221,5 +224,42 @@ describe('Service worker runtime boundaries', () => {
     )
 
     expect(claim).toHaveBeenCalledTimes(1)
+  })
+})
+
+
+describe('Explicit PWA update lifecycle', () => {
+  it('does not automatically skip waiting', () => {
+    expect(skipWaiting).not.toHaveBeenCalled()
+  })
+
+  it('ignores unrelated worker messages', () => {
+    const waitUntil = vi.fn()
+
+    handlers.get('message')!({
+      data: { type: 'UNRELATED' },
+      waitUntil,
+      respondWith: vi.fn(),
+    })
+
+    expect(skipWaiting).not.toHaveBeenCalled()
+    expect(waitUntil).not.toHaveBeenCalled()
+  })
+
+  it('activates on the explicit update command', async () => {
+    const waitUntil = vi.fn()
+
+    handlers.get('message')!({
+      data: {
+        type: 'EVAKUAKSI_ACTIVATE_UPDATE',
+      },
+      waitUntil,
+      respondWith: vi.fn(),
+    })
+
+    expect(skipWaiting).toHaveBeenCalledTimes(1)
+    expect(waitUntil).toHaveBeenCalledTimes(1)
+
+    await waitUntil.mock.calls[0][0]
   })
 })
