@@ -1,11 +1,5 @@
-import { useState } from "react";
-import {
-  MapContainer,
-  TileLayer,
-  WMSTileLayer,
-  CircleMarker,
-  Popup,
-} from "react-leaflet";
+import { useEffect, useRef, useState } from "react";
+import * as L from "leaflet";
 
 import { Map, Layers } from "lucide-react";
 import { Card } from "../../components/ui/Card";
@@ -39,6 +33,151 @@ const hazardLayers = [
 type HazardMapProps = {
   location: Coordinates | null;
 };
+
+type NativeHazardMapProps = {
+  lat: number;
+  lng: number;
+  hasLocation: boolean;
+  externalEnabled: boolean;
+  layer: string;
+  onBaseError: (value: boolean) => void;
+  onLayerError: (value: boolean) => void;
+};
+
+function NativeHazardMap({
+  lat,
+  lng,
+  hasLocation,
+  externalEnabled,
+  layer,
+  onBaseError,
+  onLayerError,
+}: NativeHazardMapProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const map = L.map(container, {
+      center: [lat, lng],
+      zoom: hasLocation ? 10 : 5,
+      minZoom: 4,
+      maxZoom: 13,
+      scrollWheelZoom: false,
+    });
+
+    mapRef.current = map;
+
+    let baseLayer: L.TileLayer | null = null;
+
+    const handleBaseError = () => {
+      onBaseError(true);
+    };
+
+    try {
+      if (externalEnabled) {
+        baseLayer = L.tileLayer(
+          "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+          {
+            referrerPolicy: "strict-origin",
+            attribution: "&copy; OpenStreetMap contributors",
+            maxZoom: 13,
+          },
+        );
+
+        baseLayer.on("tileerror", handleBaseError);
+        baseLayer.addTo(map);
+      }
+
+      if (hasLocation) {
+        L.circleMarker([lat, lng], {
+          radius: 9,
+          color: "#ffffff",
+          fillColor: "#2563eb",
+          fillOpacity: 1,
+          weight: 3,
+        })
+          .bindPopup(
+            "Lokasi terpilih. Marker ini bukan indikator tingkat bahaya.",
+          )
+          .addTo(map);
+      }
+    } catch (error) {
+      baseLayer?.off("tileerror", handleBaseError);
+      mapRef.current = null;
+      map.remove();
+      throw error;
+    }
+
+    return () => {
+      baseLayer?.off("tileerror", handleBaseError);
+      mapRef.current = null;
+      map.remove();
+    };
+  }, [
+    lat,
+    lng,
+    hasLocation,
+    externalEnabled,
+    onBaseError,
+  ]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+
+    if (!map || !externalEnabled) return;
+
+    const overlay = L.tileLayer.wms(WMS_URL, {
+      layers: layer,
+      format: "image/png",
+      transparent: true,
+      version: "1.1.1",
+      opacity: 0.65,
+      attribution: "MAGMA Indonesia / PVMBG",
+    });
+
+    const handleLayerError = () => {
+      onLayerError(true);
+    };
+
+    overlay.on("tileerror", handleLayerError);
+
+    try {
+      overlay.addTo(map);
+    } catch {
+      overlay.off("tileerror", handleLayerError);
+      overlay.remove();
+      onLayerError(true);
+      return;
+    }
+
+    return () => {
+      overlay.off("tileerror", handleLayerError);
+      overlay.remove();
+    };
+  }, [
+    lat,
+    lng,
+    hasLocation,
+    externalEnabled,
+    layer,
+    onBaseError,
+    onLayerError,
+  ]);
+
+  return (
+    <div
+      ref={containerRef}
+      style={{
+        height: "360px",
+        width: "100%",
+        backgroundColor: "#e5eeea",
+      }}
+    />
+  );
+}
 
 export function HazardMap({ location }: HazardMapProps) {
   const [layer, setLayer] = useState(hazardLayers[0].id);
@@ -139,66 +278,16 @@ export function HazardMap({ location }: HazardMapProps) {
           className="relative isolate overflow-hidden rounded-2xl border border-app-border"
           aria-label="Peta lokasi dan bahaya geologi"
         >
-          <MapContainer
+          <NativeHazardMap
             key={center.join(",")}
-            center={center}
-            zoom={location ? 10 : 5}
-            minZoom={4}
-            maxZoom={13}
-            scrollWheelZoom={false}
-            style={{
-              height: "360px",
-              width: "100%",
-              backgroundColor: "#e5eeea",
-            }}
-          >
-            {!fixtureMode && enabled && (
-              <>
-                <TileLayer
-                  url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-                  referrerPolicy="strict-origin"
-                  attribution="&copy; OpenStreetMap contributors"
-                  maxZoom={13}
-                  eventHandlers={{
-                    tileerror: () => setBaseError(true),
-                  }}
-                />
-
-                <WMSTileLayer
-                  key={layer}
-                  url={WMS_URL}
-                  params={{
-                    layers: layer,
-                    format: "image/png",
-                    transparent: true,
-                    version: "1.1.1",
-                  }}
-                  opacity={0.65}
-                  attribution="MAGMA Indonesia / PVMBG"
-                  eventHandlers={{
-                    tileerror: () => setLayerError(true),
-                  }}
-                />
-              </>
-            )}
-
-            {location && (
-              <CircleMarker
-                center={[location.lat, location.lng]}
-                radius={9}
-                pathOptions={{
-                  color: "#ffffff",
-                  fillColor: "#2563eb",
-                  fillOpacity: 1,
-                  weight: 3,
-                }}
-              >
-                <Popup>
-                  Lokasi terpilih. Marker ini bukan indikator tingkat bahaya.
-                </Popup>
-              </CircleMarker>
-            )}
-          </MapContainer>
+            lat={center[0]}
+            lng={center[1]}
+            hasLocation={location !== null}
+            externalEnabled={!fixtureMode && enabled}
+            layer={layer}
+            onBaseError={setBaseError}
+            onLayerError={setLayerError}
+          />
 
           {fixtureMode && (
             <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg bg-white px-3 py-2 text-xs font-semibold">
