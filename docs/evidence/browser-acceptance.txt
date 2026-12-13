@@ -1,0 +1,26 @@
+DASH-04 BROWSER ACCEPTANCE
+Evidence: operator-reported browser checks
+
+PASS — Clean profile empty state.
+PASS — Location lookup reflected on dashboard.
+PASS — Saved location survives refresh.
+PASS — Expired and restored data labeled stale.
+PASS — Saved checklist progress matches.
+PASS — Review tasks excluded from completed count.
+PASS — P03 checklist updates reflected.
+PASS — Meeting point and contact count match.
+PASS — Empty, partial and available emergency card states.
+PASS — Four educational scenarios summarized.
+PASS — Offline local summaries.
+PASS — Personal data deletion resets summaries.
+PASS — No automatic MAGMA request or GPS acquisition.
+PASS — Responsive layout and no uncaught exception.
+
+PASS=14
+TOTAL=14
+
+Candidate JavaScript=index-Ko8StGN7.js
+Candidate cache=185b428bc4ad04b4
+Service worker=activated
+Controlled=true
+Candidate identity verified=true

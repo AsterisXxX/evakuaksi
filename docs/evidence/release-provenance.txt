@@ -1,0 +1,12 @@
+base=cacc23a6caf3e91cb79bcc28e32458da01b2ec48
+commit=e2c90e81fc4f8f4b0a815a62615e45e1a8afa361
+tree=c6132fead889eb2322b9a62ab5f01758556197fb
+branch=fix/dashboard-integration
+javascript=index-Ko8StGN7.js
+stylesheet=index-Bhrplw3D.css
+pwaCache=185b428bc4ad04b4
+frontendRegression=196/196
+browserAcceptance=14/14
+browserEvidence=operator-reported
+sourceSecretScan=PASS
+artifactSecretScan=PASS

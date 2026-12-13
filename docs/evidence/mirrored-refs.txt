@@ -1,0 +1,10 @@
+89f21a2df80cb793e921c99116a2a59a2f4520e3 refs/heads/feat/adaptive-preparedness
+4af84e6e112999a8f08cc184fff936cc8416150e refs/heads/feat/backend-magma
+8ff0b58f8766fe8276d146f809353b4958877f5a refs/heads/feat/frontend-deployment
+d06d53b59db4a078394f5be3bf4d63454b3449ef refs/heads/feat/frontend-foundation
+b33c03c57a1b7a943062504f489310fedd9357d7 refs/heads/feat/geospatial-dashboard
+a96a62d86ec97e3c499337e0fc61bbb54e6b2d37 refs/heads/feat/integration-readiness
+cacc23a6caf3e91cb79bcc28e32458da01b2ec48 refs/heads/feat/p04-safety-toolkit
+e2c90e81fc4f8f4b0a815a62615e45e1a8afa361 refs/heads/feat/team-integration
+e2c90e81fc4f8f4b0a815a62615e45e1a8afa361 refs/heads/fix/dashboard-integration
+e2c90e81fc4f8f4b0a815a62615e45e1a8afa361 refs/heads/main

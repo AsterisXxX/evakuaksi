@@ -1,0 +1,8 @@
+commit=e2c90e81fc4f8f4b0a815a62615e45e1a8afa361
+tree=c6132fead889eb2322b9a62ab5f01758556197fb
+verifiedCiRun=49095224494
+verifiedCiJob=151020578351
+ciConclusion=success
+canonicalFastForward=PASS
+remoteMain=e2c90e81fc4f8f4b0a815a62615e45e1a8afa361
+remoteTeamIntegration=e2c90e81fc4f8f4b0a815a62615e45e1a8afa361

@@ -1,0 +1,9 @@
+{
+  "scope": "history",
+  "findings": 0,
+  "result": "PASS",
+  "scannedAt": "2026-12-13T10:10:26.673538+00:00",
+  "reachableCommits": 27,
+  "gitleaksReportedScannedCommits": 26,
+  "coverageNote": "Git reported 27 reachable commits and Gitleaks reported 26 scanned commits. No findings were reported. The difference in counting remains unreconciled; this report does not assert independent inspection of every reachable commit."
+}
