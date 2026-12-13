@@ -694,17 +694,25 @@ export function PreparednessPage() {
           )}
         </div>
 
-        <div className="grid gap-3 text-xs sm:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-3 text-xs sm:grid-cols-3">
           <div className="rounded-xl border border-app-border p-3">
             <p className="text-app-muted">Revisi Laporan Terpantau</p>
-            <p className="mt-1 font-mono font-semibold text-slate-800">
-              {effectivePlan.observedRevisionKey ?? 'Belum ada'}
+            <p className="mt-1 min-w-0 whitespace-normal font-mono font-semibold text-slate-800 [overflow-wrap:anywhere]">
+              {effectivePlan.observedRevisionKey === null
+                ? 'Belum ada'
+                : effectivePlan.observedRevisionKey.length > 16
+                  ? `${effectivePlan.observedRevisionKey.slice(0, 8)}…${effectivePlan.observedRevisionKey.slice(-4)}`
+                  : effectivePlan.observedRevisionKey}
             </p>
           </div>
           <div className="rounded-xl border border-app-border p-3">
             <p className="text-app-muted">Revisi Terakhir Ditinjau</p>
-            <p className="mt-1 font-mono font-semibold text-slate-800">
-              {effectivePlan.reviewedRevisionKey ?? 'Belum dikonfirmasi'}
+            <p className="mt-1 min-w-0 whitespace-normal font-mono font-semibold text-slate-800 [overflow-wrap:anywhere]">
+              {effectivePlan.reviewedRevisionKey === null
+                ? 'Belum dikonfirmasi'
+                : effectivePlan.reviewedRevisionKey.length > 16
+                  ? `${effectivePlan.reviewedRevisionKey.slice(0, 8)}…${effectivePlan.reviewedRevisionKey.slice(-4)}`
+                  : effectivePlan.reviewedRevisionKey}
             </p>
           </div>
           <div className="rounded-xl border border-app-border p-3">
@@ -720,7 +728,11 @@ export function PreparednessPage() {
             <div className="space-y-3">
               <p className="font-semibold">
                 Pembaruan rekomendasi resmi MAGMA terdeteksi (revisi:{' '}
-                {effectivePlan.observedRevisionKey}).
+                {effectivePlan.observedRevisionKey === null
+                  ? 'Tidak tersedia'
+                  : effectivePlan.observedRevisionKey.length > 16
+                    ? `${effectivePlan.observedRevisionKey.slice(0, 8)}…${effectivePlan.observedRevisionKey.slice(-4)}`
+                    : effectivePlan.observedRevisionKey}).
               </p>
               <p>
                 Periksa kembali item bertanda &ldquo;Perlu Ditinjau&rdquo; sesuai
