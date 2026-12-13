@@ -152,6 +152,16 @@ export function evaluatePreparedness(
   now = Date.now(),
 ): EngineOutput {
   const previousPlan = input.previousPlan
+
+  const locationChanged =
+    input.context.status !== 'unavailable' &&
+    getEffectiveFreshness(input.context, now) === 'fresh' &&
+    previousPlan?.location != null &&
+    (
+      previousPlan.location.lat !== input.context.data.location.lat ||
+      previousPlan.location.lng !== input.context.data.location.lng
+    )
+
   const previousById = new Map(
     (previousPlan?.checklist ?? []).map(item => [item.id, item]),
   )
@@ -188,11 +198,12 @@ export function evaluatePreparedness(
     const nextObserved = eligibleReport.data.revisionKey
     observedRevisionKey = nextObserved
 
-    const baselineKey = previousReviewed ?? previousObserved
+    newRevisionDetected =
+      previousObserved !== null &&
+      previousObserved !== nextObserved
 
-    if (baselineKey !== null && baselineKey !== nextObserved) {
-      reviewRequired = true
-      newRevisionDetected = true
+    if (newRevisionDetected) {
+      reviewRequired = previousReviewed !== nextObserved
     } else if (previousReviewed === nextObserved) {
       reviewRequired = false
     }
@@ -207,6 +218,17 @@ export function evaluatePreparedness(
       state === 'done' &&
       (template.hazard === 'volcano' ||
         REVIEW_SENSITIVE_IDS.has(template.id))
+    ) {
+      state = 'review'
+    }
+
+    if (
+      locationChanged &&
+      state === 'done' &&
+      (
+        template.hazard !== null ||
+        REVIEW_SENSITIVE_IDS.has(template.id)
+      )
     ) {
       state = 'review'
     }
@@ -226,6 +248,7 @@ export function mergePreparednessPlan(
   params: {
     family: FamilyProfile
     engineOutput: EngineOutput
+    location?: PreparednessPlan['location']
     nowIso?: ISODateTime
   },
 ): PreparednessPlan {
@@ -235,9 +258,11 @@ export function mergePreparednessPlan(
   return {
     id: base.id,
     schemaVersion: 1,
-    location: base.location
-      ? { lat: base.location.lat, lng: base.location.lng }
-      : null,
+    location: params.location !== undefined
+      ? params.location
+      : base.location
+        ? { lat: base.location.lat, lng: base.location.lng }
+        : null,
     family: {
       elderly: params.family.elderly,
       children: params.family.children,

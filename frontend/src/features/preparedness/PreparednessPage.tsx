@@ -210,10 +210,13 @@ export function PreparednessPage() {
     void loadPlan()
 
     const unsubscribeReset = hazardState.subscribeReset(() => {
-      setStoredPlan(createEmptyPlan())
-      setHasSavedPlan(false)
-      setPersistenceStatus('Data rencana pribadi pada perangkat telah dihapus.')
-      setPersistenceError(null)
+      setPlanLoaded(false)
+      setPersistenceStatus(null)
+
+      // Defer until the synchronous storage deletion completes.
+      void Promise.resolve().then(() => {
+        if (!cancelled) void loadPlan()
+      })
     })
 
     return () => {
@@ -255,6 +258,10 @@ export function PreparednessPage() {
     return mergePreparednessPlan(base, {
       family: base.family,
       engineOutput: output,
+      location:
+        activeContext.status === 'fresh'
+          ? { ...activeContext.data.location }
+          : base.location,
       nowIso: base.updatedAt,
     })
   }, [storedPlan, activeContext, activeReport, now])
@@ -288,19 +295,24 @@ export function PreparednessPage() {
     setPersistenceStatus(null)
 
     try {
-      let latestExisting: PreparednessPlan | null = null
-      try {
-        latestExisting = await localStorageAdapter.getPlan()
-      } catch {
-        latestExisting = null
-      }
+      const latestExisting =
+        await localStorageAdapter.getPlan()
 
       const nextToSave: PreparednessPlan = {
         ...candidate,
         id: latestExisting?.id ?? candidate.id,
-        location: latestExisting?.location ?? candidate.location,
-        meetingPoint: latestExisting?.meetingPoint ?? candidate.meetingPoint,
-        contacts: latestExisting?.contacts ?? candidate.contacts,
+        location:
+          activeContext.status === 'fresh'
+            ? { ...activeContext.data.location }
+            : latestExisting
+              ? latestExisting.location
+              : candidate.location,
+        meetingPoint: latestExisting
+          ? latestExisting.meetingPoint
+          : candidate.meetingPoint,
+        contacts: latestExisting
+          ? latestExisting.contacts
+          : candidate.contacts,
         updatedAt: new Date().toISOString(),
       }
 
@@ -354,6 +366,28 @@ export function PreparednessPage() {
   }
 
   function handleConfirmReview() {
+    const current = selectEngineHazards(
+      hazardState.getState(),
+      navigator.onLine,
+      Date.now(),
+    )
+
+    if (
+      !current ||
+      !isReportEligibleForRevision(
+        current.context,
+        current.report,
+        Date.now(),
+      ) ||
+      current.report?.data?.revisionKey !==
+        effectivePlan.observedRevisionKey
+    ) {
+      setPersistenceError(
+        'Perbarui laporan resmi sebelum mengonfirmasi peninjauan.',
+      )
+      return
+    }
+
     const nextPlan = confirmPlanReview(effectivePlan)
     setStoredPlan(nextPlan)
     void persistNextPlan(
@@ -418,8 +452,29 @@ export function PreparednessPage() {
     }
 
     window.speechSynthesis.cancel()
+    const current = selectEngineHazards(
+      hazardState.getState(),
+      navigator.onLine,
+      Date.now(),
+    )
+
+    const freshReport =
+      current?.context.status === 'fresh' &&
+      current.report?.status === 'fresh'
+        ? current.report.data
+        : null
+
+    const freshnessWarning = freshReport
+      ? 'Informasi laporan diambil dari sumber resmi. '
+      : 'Data laporan terkini tidak dapat diverifikasi. Ringkasan berikut hanya untuk persiapan umum dan rencana tersimpan. '
+
     const utterance = new SpeechSynthesisUtterance(
-      buildPreparednessSpeechText(effectivePlan, summary, reportData),
+      freshnessWarning +
+        buildPreparednessSpeechText(
+          effectivePlan,
+          summary,
+          freshReport,
+        ),
     )
     utterance.lang = 'id-ID'
     utterance.rate = 0.95
@@ -576,6 +631,12 @@ export function PreparednessPage() {
                     Status resmi: {reportData.officialStatus ?? 'Tidak tersedia'}
                   </span>
                 </div>
+                {activeReport?.status !== 'fresh' && (
+                  <Notice tone="warning">
+                    Laporan lama. Jangan gunakan sebagai dasar
+                    keputusan keselamatan terkini.
+                  </Notice>
+                )}
                 <p className="whitespace-pre-wrap text-sm leading-relaxed">
                   {reportData.officialRecommendation ??
                     'Rekomendasi resmi tidak tersedia.'}
@@ -623,7 +684,12 @@ export function PreparednessPage() {
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
               <Check size={14} aria-hidden="true" />
-              Selaras dengan Terakhir Ditinjau
+              {reportEligible &&
+              effectivePlan.observedRevisionKey !== null &&
+              effectivePlan.reviewedRevisionKey ===
+                effectivePlan.observedRevisionKey
+                ? 'Selaras dengan Terakhir Ditinjau'
+                : 'Belum Terverifikasi'}
             </span>
           )}
         </div>
@@ -662,7 +728,10 @@ export function PreparednessPage() {
                 Sistem tidak mengubah status bahaya ataupun menerbitkan perintah
                 evakuasi otomatis.
               </p>
-              <Button onClick={handleConfirmReview} disabled={saving}>
+              <Button
+                onClick={handleConfirmReview}
+                disabled={!planLoaded || saving || !reportEligible}
+              >
                 <CheckCircle2 size={16} aria-hidden="true" />
                 Konfirmasi Rencana Sudah Ditinjau
               </Button>
@@ -683,7 +752,10 @@ export function PreparednessPage() {
                 ). Konfirmasikan agar menjadi dasar pemantauan perubahan
                 berikutnya.
               </p>
-              <Button onClick={handleConfirmReview} disabled={saving}>
+              <Button
+                onClick={handleConfirmReview}
+                disabled={!planLoaded || saving || !reportEligible}
+              >
                 <Check size={16} aria-hidden="true" />
                 Tandai Sudah Ditinjau
               </Button>
@@ -907,7 +979,10 @@ export function PreparednessPage() {
           <h2 className="text-lg font-semibold">Penyimpanan Rencana Lokal</h2>
           <p className="text-xs leading-relaxed text-app-muted">
             Rencana kesiapsiagaan disimpan secara lokal di perangkat Anda tanpa
-            enkripsi aplikasi dan tidak dikirim ke server. Pembaruan ini menjaga
+            enkripsi aplikasi dan tidak dikirim ke server.
+            Lokasi aktif yang masih berlaku dapat ikut disimpan
+            ketika Anda mengubah atau menyimpan rencana.
+            Pembaruan ini menjaga
             data titik kumpul serta kontak darurat pada Rencana Keluarga tetap
             utuh. Terakhir diperbarui:{' '}
             {hasSavedPlan ? formatDate(effectivePlan.updatedAt) : 'Belum disimpan'}

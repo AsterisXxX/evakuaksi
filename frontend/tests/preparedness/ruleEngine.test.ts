@@ -451,3 +451,340 @@ describe('P03 storage coordination and accessibility summary', () => {
     expect(speech).toContain('bukan merupakan kanal peringatan resmi PVMBG')
   })
 })
+
+describe('P03 integration safety regression', () => {
+  it('does not repeatedly invalidate completed items for the same revision', () => {
+    const context = makeContext()
+    const family = defaultFamilyProfile()
+
+    const first = evaluatePreparedness(
+      {
+        context,
+        report: makeReport({ revisionKey: 'revision-a' }),
+        family,
+        previousPlan: null,
+      },
+      NOW,
+    )
+
+    let plan = mergePreparednessPlan(null, {
+      family,
+      engineOutput: first,
+    })
+
+    plan = confirmPlanReview(plan)
+    plan = toggleChecklistItem(plan, 'hazard-volcano-mask')
+
+    const secondReport = makeReport({
+      revisionKey: 'revision-b',
+    })
+
+    const second = evaluatePreparedness(
+      {
+        context,
+        report: secondReport,
+        family,
+        previousPlan: plan,
+      },
+      NOW,
+    )
+
+    plan = mergePreparednessPlan(plan, {
+      family,
+      engineOutput: second,
+    })
+
+    expect(plan.reviewRequired).toBe(true)
+
+    plan = toggleChecklistItem(
+      plan,
+      'hazard-volcano-mask',
+    )
+
+    const repeated = evaluatePreparedness(
+      {
+        context,
+        report: secondReport,
+        family,
+        previousPlan: plan,
+      },
+      NOW,
+    )
+
+    expect(repeated.reviewRequired).toBe(true)
+
+    expect(
+      repeated.checklist.find(
+        item => item.id === 'hazard-volcano-mask',
+      )?.state,
+    ).toBe('done')
+  })
+
+  it('requires location-sensitive items to be reviewed for a different fresh location', () => {
+    const context = makeContext()
+    const family = defaultFamilyProfile()
+
+    if (context.status === 'unavailable') {
+      throw new Error('Missing fixture context')
+    }
+
+    const initial = evaluatePreparedness(
+      {
+        context,
+        report: null,
+        family,
+        previousPlan: null,
+      },
+      NOW,
+    )
+
+    let plan = mergePreparednessPlan(null, {
+      family,
+      engineOutput: initial,
+      location: context.data.location,
+    })
+
+    plan = toggleChecklistItem(
+      plan,
+      'hazard-volcano-mask',
+    )
+
+    plan = toggleChecklistItem(
+      plan,
+      'base-meeting-point',
+    )
+
+    plan = toggleChecklistItem(
+      plan,
+      'base-go-bag',
+    )
+
+    const differentLocation = {
+      ...context,
+      data: {
+        ...context.data,
+        location: { lat: -6.4, lng: 106.8 },
+      },
+    }
+
+    const output = evaluatePreparedness(
+      {
+        context: differentLocation,
+        report: null,
+        family,
+        previousPlan: plan,
+      },
+      NOW,
+    )
+
+    const state = (id: string) =>
+      output.checklist.find(item => item.id === id)?.state
+
+    expect(state('hazard-volcano-mask')).toBe('review')
+    expect(state('base-meeting-point')).toBe('review')
+    expect(state('base-go-bag')).toBe('done')
+  })
+
+  it('binds the saved plan to the selected location without removing family fields', () => {
+    const initial = {
+      ...createEmptyPlan(),
+      meetingPoint: 'SYNTHETIC MEETING POINT',
+      contacts: [
+        {
+          id: 'fixture-contact',
+          label: 'SYNTHETIC',
+          phone: '0000',
+        },
+      ],
+    }
+
+    const location = {
+      lat: -7.542,
+      lng: 110.446,
+    }
+
+    const next = mergePreparednessPlan(initial, {
+      family: initial.family,
+      location,
+      engineOutput: {
+        checklist: initial.checklist,
+        observedRevisionKey: null,
+        reviewRequired: false,
+      },
+    })
+
+    expect(next.location).toEqual(location)
+    expect(next.meetingPoint).toBe(initial.meetingPoint)
+    expect(next.contacts).toEqual(initial.contacts)
+    expect(isPreparednessPlan(next)).toBe(true)
+  })
+
+  it('rejects blank official recommendations for revision tracking', () => {
+    expect(
+      isReportEligibleForRevision(
+        makeContext(),
+        makeReport({
+          officialRecommendation: '   ',
+        }),
+        NOW,
+      ),
+    ).toBe(false)
+  })
+
+  it('rejects stale context even with a fresh matching report', () => {
+    expect(
+      isReportEligibleForRevision(
+        makeContext({ status: 'stale' }),
+        makeReport(),
+        NOW,
+      ),
+    ).toBe(false)
+  })
+})
+
+describe('P03 browser persistence reproduction', () => {
+  it('preserves selective invalidation across explicit save and reload', async () => {
+    const storage = new Map<string, string>()
+
+    const adapter = createLocalStorageAdapter(() => ({
+      getItem: key => storage.get(key) ?? null,
+      setItem: (key, value) => {
+        storage.set(key, value)
+      },
+      removeItem: key => {
+        storage.delete(key)
+      },
+    }))
+
+    const context = makeContext()
+
+    if (context.status === 'unavailable') {
+      throw new Error('Fixture context unavailable')
+    }
+
+    const derive = (
+      base: PreparednessPlan,
+      revision: string,
+    ) => {
+      const output = evaluatePreparedness(
+        {
+          context,
+          report: makeReport({
+            revisionKey: revision,
+          }),
+          family: base.family,
+          previousPlan: base,
+        },
+        NOW,
+      )
+
+      return mergePreparednessPlan(base, {
+        family: base.family,
+        engineOutput: output,
+        location: context.data.location,
+        nowIso: base.updatedAt,
+      })
+    }
+
+    let v1 = derive(createEmptyPlan(), 'demo-1')
+
+    v1 = confirmPlanReview(v1)
+
+    for (const id of [
+      'base-go-bag',
+      'base-meeting-point',
+      'base-emergency-contacts',
+    ]) {
+      v1 = toggleChecklistItem(v1, id)
+    }
+
+    await adapter.savePlan(v1)
+
+    const persistedV1 = await adapter.getPlan()
+
+    if (!persistedV1) {
+      throw new Error('V1 persistence failed')
+    }
+
+    expect(persistedV1.observedRevisionKey)
+      .toBe('demo-1')
+
+    expect(persistedV1.reviewedRevisionKey)
+      .toBe('demo-1')
+
+    const v2 = derive(persistedV1, 'demo-2')
+
+    expect(v2.observedRevisionKey).toBe('demo-2')
+    expect(v2.reviewedRevisionKey).toBe('demo-1')
+    expect(v2.reviewRequired).toBe(true)
+
+    const state = (
+      plan: PreparednessPlan,
+      id: string,
+    ) => plan.checklist.find(
+      item => item.id === id,
+    )?.state
+
+    expect(state(v2, 'base-meeting-point'))
+      .toBe('review')
+
+    expect(state(v2, 'base-go-bag'))
+      .toBe('done')
+
+    expect(state(v2, 'base-emergency-contacts'))
+      .toBe('done')
+
+    expect(state(v2, 'hazard-volcano-mask'))
+      .toBe('pending')
+
+    await adapter.savePlan(v2)
+
+    const persistedV2 = await adapter.getPlan()
+
+    if (!persistedV2) {
+      throw new Error('V2 persistence failed')
+    }
+
+    expect(state(persistedV2, 'base-meeting-point'))
+      .toBe('review')
+
+    const repeated = derive(persistedV2, 'demo-2')
+
+    expect(state(repeated, 'base-meeting-point'))
+      .toBe('review')
+
+    expect(repeated.reviewRequired).toBe(true)
+
+    const reviewedItem = toggleChecklistItem(
+      repeated,
+      'base-meeting-point',
+    )
+
+    const sameRevision = derive(
+      reviewedItem,
+      'demo-2',
+    )
+
+    expect(
+      state(sameRevision, 'base-meeting-point'),
+    ).toBe('done')
+
+    expect(sameRevision.reviewRequired).toBe(true)
+
+    const confirmed = confirmPlanReview(
+      sameRevision,
+    )
+
+    await adapter.savePlan(confirmed)
+
+    const final = await adapter.getPlan()
+
+    expect(final?.observedRevisionKey)
+      .toBe('demo-2')
+
+    expect(final?.reviewedRevisionKey)
+      .toBe('demo-2')
+
+    expect(final?.reviewRequired).toBe(false)
+  })
+})
